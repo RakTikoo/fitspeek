@@ -13,7 +13,14 @@ from astropy.io import fits
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fitspeek.core import compass_vectors, make, stamp_line, stretch  # noqa: E402
+from fitspeek.core import (  # noqa: E402
+    compass_vectors,
+    downsample_large,
+    load_image,
+    make,
+    stamp_line,
+    stretch,
+)
 
 
 def write_image(path, data, **keywords):
@@ -281,6 +288,44 @@ class TestFitsPeek(unittest.TestCase):
         hdr["EXPTIME"] = 10.0
         self.assertEqual(stamp_line(hdr), "M31 · 2026-12-15 · filter V · 10s")
 
+    def test_large_image_downsampled_before_stretch(self):
+        # 4096x2048 -> binned by 4 -> 1024x512, checked at the data level.
+        big = np.full((2048, 4096), 100.0, dtype=np.float32)
+        big[0:4, 0:4] = 200.0
+        path = self.indir / "big.fits"
+        write_image(path, big)
+        data, _header = load_image(path)
+        self.assertEqual(data.shape, (512, 1024))
+        self.assertEqual(data[0, 0], 200.0)
+        self.assertEqual(data[10, 10], 100.0)
+
+    def test_image_at_or_below_limit_unchanged(self):
+        img = np.arange(600 * 800, dtype=float).reshape(600, 800)
+        path = self.indir / "small.fits"
+        write_image(path, img)
+        data, _header = load_image(path)
+        self.assertEqual(data.shape, (600, 800))
+        np.testing.assert_array_equal(data, img)
+        np.testing.assert_array_equal(downsample_large(img), img)
+
+    def test_downsample_partial_edge_blocks(self):
+        # 1025 px on a side -> factor 2 -> 513 px; the last block is
+        # one pixel wide and is averaged over what it contains.
+        img = np.full((10, 1025), 4.0)
+        img[:, -1] = 8.0
+        out = downsample_large(img)
+        self.assertEqual(out.shape, (5, 513))
+        self.assertEqual(out[0, 0], 4.0)
+        self.assertEqual(out[0, -1], 8.0)
+
+    def test_large_cube_median_combined_then_downsampled(self):
+        cube = np.stack([np.full((1200, 1200), v, dtype=np.float32)
+                         for v in (10.0, 20.0, 60.0)])
+        path = self.indir / "cube.fits"
+        write_image(path, cube)
+        data, _header = load_image(path)
+        self.assertEqual(data.shape, (600, 600))
+        self.assertTrue(np.all(data == 20.0))  # median plane, then binned
 
 if __name__ == "__main__":
     unittest.main()

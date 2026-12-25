@@ -99,8 +99,40 @@ def load_image(path: Path):
                         else "no finite pixels"
                     )
                 continue
-            return np.asarray(data, dtype=float), header
+            return downsample_large(np.asarray(data, dtype=float)), header
     raise SkipImage(pending_reason or "no image HDU with data")
+
+
+MAX_RENDER_SIDE = 1024
+
+
+def downsample_large(data: np.ndarray, max_side: int = MAX_RENDER_SIDE) -> np.ndarray:
+    """Block-average (bin) an image so neither side exceeds ``max_side``.
+
+    The binning factor is the smallest whole number that brings both
+    sides to ``max_side`` pixels or below. Images already within the
+    limit are returned unchanged. Partial blocks at the right/bottom
+    edges are averaged over the pixels they actually contain, and NaN
+    pixels are ignored within each block (an all-NaN block stays NaN).
+    """
+    if max_side <= 0:
+        raise ValueError("max_side must be positive")
+    ny, nx = data.shape
+    factor = -(-max(ny, nx) // max_side)  # ceil division
+    if factor <= 1:
+        return data
+    pad_y = (-ny) % factor
+    pad_x = (-nx) % factor
+    padded = np.pad(data, ((0, pad_y), (0, pad_x)),
+                    mode="constant", constant_values=np.nan)
+    blocks = padded.reshape(ny // factor + (1 if pad_y else 0), factor,
+                            nx // factor + (1 if pad_x else 0), factor)
+    with np.errstate(all="ignore"):
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return np.nanmean(blocks, axis=(1, 3))
 
 
 def stretch(data: np.ndarray) -> np.ndarray:

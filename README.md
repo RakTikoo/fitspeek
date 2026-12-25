@@ -91,6 +91,7 @@ $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
 
 - The first HDU that holds image data is the one rendered.
 - **Cubes are median-combined** across all planes into a single image before rendering.
+- **Large images are downsampled** before the stretch: when either side exceeds 1024 px, the image is block-averaged (binned) by the smallest whole-number factor that brings both sides to 1024 px or below (a 4096×2048 frame renders from a 1024×512 array). Images at or below the limit are rendered exactly as before.
 - Files with no image data, zero-size images, and all-NaN images are skipped with a printed reason and a `skipped` row in `index.csv`. Corrupt files are skipped the same way — one bad file never stops the batch.
 
 ## Honest limits
@@ -99,7 +100,7 @@ $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
 - The stamp reads `OBJECT`, `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
 - The compass needs a CD or PC matrix; a header with only `CDELT`/`CROTA` gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for visibility, not photometrically faithful.
-- Large images are rendered in memory as-is; there is no downsampling step before the stretch.
+- Downsampling is a plain block average for display only; the binned array is what gets stretched, so fine detail in very large frames is averaged away in the thumbnail (the original file is untouched).
 - Upper bound of `--cols` is 10 and any number greater than 10 doesn't generate sheets. 
 
 ## Tests
