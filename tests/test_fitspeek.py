@@ -139,8 +139,40 @@ class TestFitsPeek(unittest.TestCase):
         # CD here is axis-aligned: north is +y on the image, east is -x.
         self.assertAlmostEqual(north[1], 1.0, places=5)
         self.assertAlmostEqual(east[0], -1.0, places=5)
-        # A header with no CD/PC matrix gets no compass.
+        # A header with no WCS keywords gets no compass.
         self.assertIsNone(compass_vectors(fits.Header(), self.field.shape))
+
+    def test_compass_vectors_from_cdelt_crota(self):
+        import astropy.units as u
+        from astropy.wcs import WCS
+
+        for crota in (0.0, 30.0, -45.0):
+            hdr = fits.Header()
+            hdr["CTYPE1"] = "RA---TAN"
+            hdr["CTYPE2"] = "DEC--TAN"
+            hdr["CRPIX1"] = 25.0
+            hdr["CRPIX2"] = 20.0
+            hdr["CRVAL1"] = 83.822
+            hdr["CRVAL2"] = -5.391
+            hdr["CDELT1"] = -0.00028
+            hdr["CDELT2"] = 0.00028
+            if crota:
+                hdr["CROTA2"] = crota
+            vectors = compass_vectors(hdr, self.field.shape)
+            self.assertIsNotNone(vectors)
+            north, east = vectors
+            # Expectation built directly from Astropy WCS, not fitspeek.
+            wcs = WCS(hdr)
+            ny, nx = self.field.shape
+            cx, cy = (nx - 1) / 2.0, (ny - 1) / 2.0
+            centre = wcs.pixel_to_world(cx, cy)
+            for vec, pa in ((north, 0), (east, 90)):
+                sky = centre.directional_offset_by(pa * u.deg, 1 * u.arcmin)
+                px, py = wcs.world_to_pixel(sky)
+                exp = [float(px) - cx, float(py) - cy]
+                norm = (exp[0] ** 2 + exp[1] ** 2) ** 0.5
+                self.assertAlmostEqual(vec[0], exp[0] / norm, places=5)
+                self.assertAlmostEqual(vec[1], exp[1] / norm, places=5)
 
     def test_corrupt_file_skipped_no_crash(self):
         write_image(self.indir / "good.fits", self.field, OBJECT="OK")

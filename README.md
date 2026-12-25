@@ -4,7 +4,7 @@
 
 Turn a pile of FITS image files into contact-sheet PNGs — a grid of thumbnails with the key header info stamped on each — so you can triage a night's images at a glance instead of opening files one by one.
 
-Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does the whole folder: one command, tiled sheets, a compass on every frame whose WCS carries a CD or PC matrix, and an index that maps each thumbnail back to its source file.
+Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does the whole folder: one command, tiled sheets, a compass on every frame whose WCS carries a CD/PC matrix or CDELT/CROTA, and an index that maps each thumbnail back to its source file.
 
 **Quick install:** `pip install fitspeek` (Python 3.10+; Astropy, NumPy, Matplotlib). Details under [Install](#install).
 
@@ -83,7 +83,7 @@ $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
 - Inputs can be folders (all FITS files directly inside are used), individual files, or a mix.
 - Each sheet holds `--cols` × `--cols` thumbnails (`sheet_001.png`, `sheet_002.png`, …).
 - `--cols` ranges from 1 to 10.
-- Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD or PC matrix.
+- Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD/PC matrix or CDELT/CROTA.
 - The stamp shows `OBJECT`, `DATE-OBS`, the filter and the exposure when the header has them. The filter is read from `FILTER`, falling back to `FILTER1`/`FILTER2` (both wheels joined with `+` when only that pair is present); the exposure from `EXPTIME`, falling back to `EXPOSURE`.
 - `index.csv` lists every FITS file collected from the inputs: which sheet and tile it landed on, or that it was skipped and why. (Non-FITS files inside a folder argument are not collected and do not appear.)
 
@@ -97,7 +97,7 @@ $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
 
 - Folder inputs are **not recursive** — subfolders are not scanned.
 - The stamp reads `OBJECT`, `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
-- The compass needs a CD or PC matrix; a header with only `CDELT`/`CROTA` gets no compass.
+- The compass needs a CD/PC matrix or `CDELT1`/`CDELT2` (with optional `CROTA2`); a header with neither gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for visibility, not photometrically faithful.
 - Large images are rendered in memory as-is; there is no downsampling step before the stretch.
 - Upper bound of `--cols` is 10 and any number greater than 10 doesn't generate sheets. 

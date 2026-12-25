@@ -190,14 +190,16 @@ def stamp_line(header) -> str:
 def compass_vectors(header, shape):
     """Return (north_xy, east_xy) unit vectors in pixel directions, or None.
 
-    Only attempted when the header carries a CD or PC matrix. Pixel
+    Attempted when the header carries a CD or PC matrix, or the older
+    CDELT1/CDELT2 (+ optional CROTA2) form. Pixel
     directions are in image coordinates (x right, y up as displayed with
     origin='lower').
     """
     has_matrix = any(k in header for k in ("CD1_1", "CD1_2", "CD2_1", "CD2_2")) or any(
         k in header for k in ("PC1_1", "PC1_2", "PC2_1", "PC2_2")
     )
-    if not has_matrix:
+    has_cdelt = "CDELT1" in header and "CDELT2" in header
+    if not (has_matrix or has_cdelt):
         return None
     try:
         import astropy.units as u
