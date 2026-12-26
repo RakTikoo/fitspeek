@@ -78,9 +78,11 @@ scoop install fitspeek
 ```console
 $ fitspeek make /data/night1 --out sheets/ --cols 3
 $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
+$ fitspeek make /data/night1 --recursive --out sheets/ --cols 3
 ```
 
 - Inputs can be folders (all FITS files directly inside are used), individual files, or a mix.
+- `--recursive` scans folder inputs including all their subfolders — handy when a night's images sit one folder per target or per filter. With it, `index.csv` and the tile titles show each file's path relative to the folder given (e.g. `m42/frame.fits`), so same-named files in different subfolders stay easy to tell apart. Without it, behaviour is exactly as before.
 - Each sheet holds `--cols` × `--cols` thumbnails (`sheet_001.png`, `sheet_002.png`, …).
 - `--cols` ranges from 1 to 10.
 - Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD or PC matrix.
@@ -96,7 +98,7 @@ $ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
 
 ## Honest limits
 
-- Folder inputs are **not recursive** — subfolders are not scanned.
+- Folder inputs are scanned one level deep by default; pass `--recursive` to include subfolders.
 - The stamp reads `OBJECT`, `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
 - The compass needs a CD or PC matrix; a header with only `CDELT`/`CROTA` gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for visibility, not photometrically faithful.
