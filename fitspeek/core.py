@@ -34,20 +34,48 @@ def is_fits_name(name: str) -> bool:
     return name.lower().endswith(FITS_SUFFIXES)
 
 
-def collect_inputs(inputs) -> list[Path]:
-    """Expand file/directory arguments into a sorted list of FITS paths."""
-    found: list[Path] = []
+def _collect_labelled(inputs, recursive: bool = False) -> list[tuple[Path, str]]:
+    """Expand inputs into (path, display_name) pairs.
+
+    The display name is what index.csv and the tile titles show. For a
+    folder scanned with ``recursive`` it is the path relative to that
+    folder, so same-named files in different subfolders stay distinct.
+    In every other case it is the path exactly as collected, matching
+    the historical output.
+    """
+    found: list[tuple[Path, str]] = []
     for raw in inputs:
         path = Path(raw)
         if path.is_dir():
-            for child in sorted(path.iterdir()):
+            if recursive:
+                children = sorted(
+                    (p for p in path.rglob("*") if p.is_file()),
+                    key=lambda p: p.relative_to(path).as_posix(),
+                )
+            else:
+                children = sorted(path.iterdir())
+            for child in children:
                 if child.is_file() and is_fits_name(child.name):
-                    found.append(child)
+                    label = (
+                        child.relative_to(path).as_posix()
+                        if recursive
+                        else str(child)
+                    )
+                    found.append((child, label))
         elif path.is_file():
-            found.append(path)
+            found.append((path, str(path)))
         else:
             print(f"note: {path} does not exist, ignoring")
     return found
+
+
+def collect_inputs(inputs, recursive: bool = False) -> list[Path]:
+    """Expand file/directory arguments into a sorted list of FITS paths.
+
+    Folder arguments contribute the FITS files directly inside them, or
+    — with ``recursive`` — those in all of their subfolders too.
+    """
+    return [path for path, _label in _collect_labelled(inputs, recursive)]
 
 
 def load_image(path: Path):
@@ -320,28 +348,34 @@ def render_sheets(items, out_dir: Path, cols: int) -> list[tuple[str, int]]:
     return placements
 
 
-def make(inputs, out_dir, cols: int) -> dict:
-    """Run the whole job. Returns a summary dict; also prints the summary."""
+def make(inputs, out_dir, cols: int, recursive: bool = False) -> dict:
+    """Run the whole job. Returns a summary dict; also prints the summary.
+
+    With ``recursive``, folder inputs are scanned including all their
+    subfolders, and index.csv (and the tile titles) show each file's
+    path relative to the folder it came from.
+    """
     if not isinstance(cols, int) or isinstance(cols, bool) or cols < 1:
         raise ValueError("cols must be a positive integer")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    paths = collect_inputs(inputs)
+    labelled = _collect_labelled(inputs, recursive)
 
     items = []
     rows = []
     skipped_reasons: Counter = Counter()
-    rendered_paths = []
-    for path in paths:
+    rendered_labels = []
+    for path, label in labelled:
         try:
             data, header = load_image(path)
         except SkipImage as exc:
             reason = str(exc)
             skipped_reasons[reason] += 1
-            print(f"skipped: {path.name} — {reason}")
+            shown = label if recursive and label != str(path) else path.name
+            print(f"skipped: {shown} — {reason}")
             rows.append(
                 {
-                    "source_file": str(path),
+                    "source_file": label,
                     "sheet": "",
                     "tile": "",
                     "status": "skipped",
@@ -349,14 +383,17 @@ def make(inputs, out_dir, cols: int) -> dict:
                 }
             )
             continue
-        items.append({"data": data, "header": header, "name": path.name})
-        rendered_paths.append(path)
+        # Tile titles show the file name, or the relative path when a
+        # recursive scan could otherwise make tiles indistinguishable.
+        title = label if recursive and label != str(path) else path.name
+        items.append({"data": data, "header": header, "name": title})
+        rendered_labels.append(label)
 
     placements = render_sheets(items, out, cols) if items else []
-    for path, (sheet, tile) in zip(rendered_paths, placements):
+    for label, (sheet, tile) in zip(rendered_labels, placements):
         rows.append(
             {
-                "source_file": str(path),
+                "source_file": label,
                 "sheet": sheet,
                 "tile": tile,
                 "status": "rendered",
@@ -365,8 +402,9 @@ def make(inputs, out_dir, cols: int) -> dict:
         )
 
     # Keep index.csv in input order: rendered rows were appended after
-    # skipped ones, so re-sort by the original collection order.
-    order = {str(p): i for i, p in enumerate(paths)}
+    # skipped ones, so re-sort by the original collection order. Keyed
+    # by position, not label, so duplicate labels cannot collapse.
+    order = {label: i for i, (_path, label) in enumerate(labelled)}
     rows.sort(key=lambda r: order.get(r["source_file"], 0))
 
     index_path = out / "index.csv"
