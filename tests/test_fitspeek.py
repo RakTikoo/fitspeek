@@ -14,6 +14,7 @@ from astropy.io import fits
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fitspeek.core import (  # noqa: E402
+    collect_inputs,
     compass_vectors,
     downsample_large,
     load_image,
@@ -241,7 +242,9 @@ class TestFitsPeek(unittest.TestCase):
                     result = main(["make", str(self.indir), "--cols", str(cols)])
 
                     self.assertEqual(result, 0)
-                    mock_make.assert_called_once_with([str(self.indir)], "sheets", cols)
+                    mock_make.assert_called_once_with(
+                        [str(self.indir)], "sheets", cols, recursive=False
+                    )
 
     def test_empty_directory_no_crash(self):
         summary = make([str(self.indir)], str(self.outdir), cols=3)
@@ -326,6 +329,83 @@ class TestFitsPeek(unittest.TestCase):
         data, _header = load_image(path)
         self.assertEqual(data.shape, (600, 600))
         self.assertTrue(np.all(data == 20.0))  # median plane, then binned
+
+    def _write_tree(self):
+        """A night folder: top-level frame plus per-target subfolders.
+
+        Two subfolders hold a file with the same name, and a non-FITS
+        file sits in a subfolder to check it is still ignored.
+        """
+        write_image(self.indir / "top.fits", self.field, OBJECT="TOP")
+        for target in ("m42", "m31"):
+            sub = self.indir / target
+            sub.mkdir()
+            write_image(sub / "frame.fits", self.field, OBJECT=target.upper())
+        deep = self.indir / "m42" / "raw"
+        deep.mkdir()
+        write_image(deep / "deep.fits", self.field, OBJECT="DEEP")
+        (self.indir / "m31" / "notes.txt").write_text("not a FITS file")
+
+    def test_recursive_scans_subfolders(self):
+        self._write_tree()
+        summary = make(
+            [str(self.indir)], str(self.outdir), cols=2, recursive=True
+        )
+        self.assertEqual(summary["rendered"], 4)
+        self.assertEqual(summary["skipped"], 0)
+        rows = read_index(self.outdir)
+        self.assertEqual(
+            [r["source_file"] for r in rows],
+            [
+                "m31/frame.fits",
+                "m42/frame.fits",
+                "m42/raw/deep.fits",
+                "top.fits",
+            ],
+        )
+        for row in rows:
+            self.assertEqual(row["status"], "rendered")
+
+    def test_recursive_same_name_files_stay_distinct(self):
+        self._write_tree()
+        make([str(self.indir)], str(self.outdir), cols=2, recursive=True)
+        sources = [r["source_file"] for r in read_index(self.outdir)]
+        self.assertIn("m31/frame.fits", sources)
+        self.assertIn("m42/frame.fits", sources)
+        self.assertEqual(len(sources), len(set(sources)))
+
+    def test_non_recursive_output_unchanged(self):
+        self._write_tree()
+        summary = make([str(self.indir)], str(self.outdir), cols=2)
+        self.assertEqual(summary["rendered"], 1)
+        rows = read_index(self.outdir)
+        self.assertEqual(len(rows), 1)
+        # Exactly the historical form: the path as collected.
+        self.assertEqual(rows[0]["source_file"], str(self.indir / "top.fits"))
+
+    def test_collect_inputs_recursive_flag(self):
+        self._write_tree()
+        flat = collect_inputs([str(self.indir)])
+        self.assertEqual([p.name for p in flat], ["top.fits"])
+        deep = collect_inputs([str(self.indir)], recursive=True)
+        self.assertEqual(
+            [p.relative_to(self.indir).as_posix() for p in deep],
+            [
+                "m31/frame.fits",
+                "m42/frame.fits",
+                "m42/raw/deep.fits",
+                "top.fits",
+            ],
+        )
+
+    def test_cli_recursive_flag_passed_through(self):
+        with patch("fitspeek.cli.make") as mock_make:
+            result = main(["make", str(self.indir), "--recursive"])
+            self.assertEqual(result, 0)
+            mock_make.assert_called_once_with(
+                [str(self.indir)], "sheets", 3, recursive=True
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
