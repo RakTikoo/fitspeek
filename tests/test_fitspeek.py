@@ -1,6 +1,7 @@
 """Tests for fitspeek, using small synthetic FITS files."""
 
 import csv
+import math
 import sys
 import tempfile
 import unittest
@@ -326,6 +327,45 @@ class TestFitsPeek(unittest.TestCase):
         data, _header = load_image(path)
         self.assertEqual(data.shape, (600, 600))
         self.assertTrue(np.all(data == 20.0))  # median plane, then binned
+
+class TestLargeFrameExample(unittest.TestCase):
+    SAMPLE_DIR = Path(__file__).resolve().parent.parent / "examples" / "sample"
+
+    def test_sample_folder_renders_large_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("fitspeek.core.stretch", wraps=stretch) as spy:
+                summary = make([str(self.SAMPLE_DIR)], tmp, cols=2)
+            self.assertEqual(summary["rendered"], 4)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertEqual(summary["sheets"], 1)
+            self.assertTrue((Path(tmp) / "sheet_001.png").exists())
+            rows = {Path(r["source_file"]).name: r for r in read_index(tmp)}
+            self.assertEqual(rows["large_frame.fits"]["status"], "rendered")
+            self.assertEqual(rows["large_frame.fits"]["sheet"], "sheet_001.png")
+            self.assertEqual(rows["large_frame.fits"]["tile"], "2")
+            self.assertEqual(rows["table_only.fits"]["status"], "skipped")
+            # The thumbnail is stretched from the binned array, not the raw one.
+            stretched_shapes = [call.args[0].shape for call in spy.call_args_list]
+            self.assertIn((367, 700), stretched_shapes)
+            self.assertNotIn((1100, 2100), stretched_shapes)
+
+    def test_large_frame_downsampled_by_documented_factor(self):
+        path = self.SAMPLE_DIR / "large_frame.fits"
+        raw = fits.getdata(path)
+        self.assertEqual(raw.shape, (1100, 2100))
+        self.assertGreater(max(raw.shape), 1024)
+        factor = math.ceil(max(raw.shape) / 1024)
+        self.assertEqual(factor, 3)
+        expected_shape = (
+            math.ceil(raw.shape[0] / factor),
+            math.ceil(raw.shape[1] / factor),
+        )
+        self.assertEqual(expected_shape, (367, 700))
+        data, _header = load_image(path)
+        self.assertEqual(data.shape, (367, 700))
+        self.assertLessEqual(max(data.shape), 1024)
+        np.testing.assert_allclose(data, downsample_large(np.asarray(raw, dtype=float)))
+
 
 if __name__ == "__main__":
     unittest.main()

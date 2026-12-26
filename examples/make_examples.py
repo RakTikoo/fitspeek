@@ -5,6 +5,7 @@ Creates, in examples/sample/ (next to this script):
 - m42_wcs.fits      2D image with a full WCS (CD matrix) header
 - plain_field.fits  2D image with no WCS
 - cube.fits         3D data cube (fitspeek median-combines the planes)
+- large_frame.fits  2D image larger than 1024 px per side, to exercise downsampling
 - table_only.fits   a binary table and no image, to show the skip path
 
 Run with:  python examples/make_examples.py
@@ -81,6 +82,17 @@ def main() -> None:
     fits.HDUList([fits.PrimaryHDU(), table]).writeto(
         OUT / "table_only.fits", overwrite=True
     )
+
+    # 5. A large frame: 2100 x 1100, so both sides exceed the 1024 px
+    # render limit and fitspeek bins it by 3 to 700 x 367. Kept as
+    # float32 so the committed sample stays compact.
+    data = star_field(rng, shape=(1100, 2100), n_stars=60).astype(np.float32)
+    hdr = fits.Header()
+    hdr["OBJECT"] = "LARGE"
+    hdr["DATE-OBS"] = "2026-11-16T05:30:00"
+    hdr["FILTER"] = "R"
+    hdr["EXPTIME"] = 60.0
+    fits.writeto(OUT / "large_frame.fits", data, hdr, overwrite=True)
 
     for path in sorted(OUT.glob("*.fits")):
         print(f"wrote {path}")

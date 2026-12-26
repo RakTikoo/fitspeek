@@ -13,12 +13,12 @@ Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does th
 
 ## Demo
 
-Synthetic sample data (generate it with `python examples/make_examples.py` — one WCS image, one plain image, one cube, one table-only file):
+Synthetic sample data (generate it with `python examples/make_examples.py` — one WCS image, one plain image, one cube, one large 2100×1100 image, one table-only file):
 
 ```console
 $ fitspeek make examples/sample --out sheets --cols 2
 skipped: table_only.fits — no image HDU with data
-Rendered: 3 images
+Rendered: 4 images
 Skipped: 1 (1 no image HDU with data)
 Sheets: 1 written to sheets/ (plus index.csv)
 ```
@@ -28,8 +28,9 @@ That writes `sheets/sheet_001.png` — a 2×2 sheet where each tile is stamped w
 ```csv
 source_file,sheet,tile,status,reason
 examples/sample/cube.fits,sheet_001.png,1,rendered,
-examples/sample/m42_wcs.fits,sheet_001.png,2,rendered,
-examples/sample/plain_field.fits,sheet_001.png,3,rendered,
+examples/sample/large_frame.fits,sheet_001.png,2,rendered,
+examples/sample/m42_wcs.fits,sheet_001.png,3,rendered,
+examples/sample/plain_field.fits,sheet_001.png,4,rendered,
 examples/sample/table_only.fits,,,skipped,no image HDU with data
 ```
 
