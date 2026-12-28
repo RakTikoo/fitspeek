@@ -363,7 +363,6 @@ class TestFitsPeek(unittest.TestCase):
         self.assertEqual(data.shape, (600, 600))
         self.assertTrue(np.all(data == 20.0))  # median plane, then binned
 
-
     def _write_tree(self):
         """A night folder: top-level frame plus per-target subfolders.
 
@@ -440,8 +439,6 @@ class TestFitsPeek(unittest.TestCase):
                 [str(self.indir)], "sheets", 3, recursive=True
             )
 
-            
-            
 class TestLargeFrameExample(unittest.TestCase):
     SAMPLE_DIR = Path(__file__).resolve().parent.parent / "examples" / "sample"
 
@@ -479,8 +476,6 @@ class TestLargeFrameExample(unittest.TestCase):
         self.assertEqual(data.shape, (367, 700))
         self.assertLessEqual(max(data.shape), 1024)
         np.testing.assert_allclose(data, downsample_large(np.asarray(raw, dtype=float)))
-
-        
 
 
 if __name__ == "__main__":
