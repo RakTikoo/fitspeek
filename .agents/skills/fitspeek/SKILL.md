@@ -1,6 +1,6 @@
 ---
 name: fitspeek
-description: Turn FITS image files into contact-sheet PNGs — a grid of thumbnails stamped with filename, OBJECT, DATE-OBS, filter and exposure time, with a north/east compass where the WCS carries a CD or PC matrix, plus an index.csv mapping every thumbnail back to its source file. Use when asked to preview or triage a night's FITS images, make contact sheets or thumbnails from FITS files, or eyeball a pile of frames at a glance. Not for building a night-log CSV from FITS headers (use fitslog), planning an observing night (use tonight), or converting observation times to BJD_TDB (use bjd).
+description: Turn FITS image files into contact-sheet PNGs — a grid of thumbnails stamped with filename, OBJECT, DATE-OBS, filter and exposure time, with a north/east compass where the WCS carries a CD/PC matrix or CDELT/CROTA, plus an index.csv mapping every thumbnail back to its source file. Use when asked to preview or triage a night's FITS images, make contact sheets or thumbnails from FITS files, or eyeball a pile of frames at a glance. Not for building a night-log CSV from FITS headers (use fitslog), planning an observing night (use tonight), or converting observation times to BJD_TDB (use bjd).
 license: MIT
 compatibility: Requires Python 3.10+ with Astropy, NumPy and Matplotlib. Installing needs network access to GitHub; the tool itself runs fully offline.
 ---
@@ -42,7 +42,7 @@ fitspeek make frame001.fits frame002.fits --out sheets/ --cols 2
   larger than 1024 px on a side are block-averaged (binned) down to at
   most 1024 px per side before rendering. Every thumbnail uses a
   ZScale stretch (with a percentile fallback) and gets
-  a north/east compass when the header carries a CD or PC matrix.
+  a north/east compass when the header carries a CD/PC matrix or CDELT/CROTA.
 
 ## Reading the results
 
@@ -71,8 +71,8 @@ was rendered.
   For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both
   joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`;
   other instrument variants are not normalised.
-- The compass needs a CD or PC matrix; a header with only
-  `CDELT`/`CROTA` gets no compass.
+- The compass needs a CD/PC matrix or `CDELT1`/`CDELT2` (with
+  optional `CROTA2`); a header with neither gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for
   visibility, not photometrically faithful.
 - Large images are block-averaged down to at most 1024 px per side

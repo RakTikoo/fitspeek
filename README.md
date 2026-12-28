@@ -4,7 +4,7 @@
 
 Turn a pile of FITS image files into contact-sheet PNGs — a grid of thumbnails with the key header info stamped on each — so you can triage a night's images at a glance instead of opening files one by one.
 
-Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does the whole folder: one command, tiled sheets, a compass on every frame whose WCS carries a CD or PC matrix, and an index that maps each thumbnail back to its source file.
+Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does the whole folder: one command, tiled sheets, a compass on every frame whose WCS carries a CD/PC matrix or CDELT/CROTA, and an index that maps each thumbnail back to its source file.
 
 **Quick install:** `pip install fitspeek` (Python 3.10+; Astropy, NumPy, Matplotlib). Details under [Install](#install).
 
@@ -13,12 +13,12 @@ Astropy ships `fits2bitmap`, which converts one file at a time. fitspeek does th
 
 ## Demo
 
-Synthetic sample data (generate it with `python examples/make_examples.py` — one WCS image, one plain image, one cube, one table-only file):
+Synthetic sample data (generate it with `python examples/make_examples.py` — one WCS image, one plain image, one cube, one large 2100×1100 image, one table-only file):
 
 ```console
 $ fitspeek make examples/sample --out sheets --cols 2
 skipped: table_only.fits — no image HDU with data
-Rendered: 3 images
+Rendered: 4 images
 Skipped: 1 (1 no image HDU with data)
 Sheets: 1 written to sheets/ (plus index.csv)
 ```
@@ -28,8 +28,9 @@ That writes `sheets/sheet_001.png` — a 2×2 sheet where each tile is stamped w
 ```csv
 source_file,sheet,tile,status,reason
 examples/sample/cube.fits,sheet_001.png,1,rendered,
-examples/sample/m42_wcs.fits,sheet_001.png,2,rendered,
-examples/sample/plain_field.fits,sheet_001.png,3,rendered,
+examples/sample/large_frame.fits,sheet_001.png,2,rendered,
+examples/sample/m42_wcs.fits,sheet_001.png,3,rendered,
+examples/sample/plain_field.fits,sheet_001.png,4,rendered,
 examples/sample/table_only.fits,,,skipped,no image HDU with data
 ```
 
@@ -85,7 +86,7 @@ $ fitspeek make /data/night1 --recursive --out sheets/ --cols 3
 - `--recursive` scans folder inputs including all their subfolders — handy when a night's images sit one folder per target or per filter. With it, `index.csv` and the tile titles show each file's path relative to the folder given (e.g. `m42/frame.fits`), so same-named files in different subfolders stay easy to tell apart. Without it, behaviour is exactly as before.
 - Each sheet holds `--cols` × `--cols` thumbnails (`sheet_001.png`, `sheet_002.png`, …).
 - `--cols` ranges from 1 to 10.
-- Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD or PC matrix.
+- Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD/PC matrix or CDELT/CROTA.
 - The stamp shows `OBJECT`, `DATE-OBS`, the filter and the exposure when the header has them. The filter is read from `FILTER`, falling back to `FILTER1`/`FILTER2` (both wheels joined with `+` when only that pair is present); the exposure from `EXPTIME`, falling back to `EXPOSURE`.
 - `index.csv` lists every FITS file collected from the inputs: which sheet and tile it landed on, or that it was skipped and why. (Non-FITS files inside a folder argument are not collected and do not appear.)
 
@@ -100,7 +101,7 @@ $ fitspeek make /data/night1 --recursive --out sheets/ --cols 3
 
 - Folder inputs are scanned one level deep by default; pass `--recursive` to include subfolders.
 - The stamp reads `OBJECT`, `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
-- The compass needs a CD or PC matrix; a header with only `CDELT`/`CROTA` gets no compass.
+- The compass needs a CD/PC matrix or `CDELT1`/`CDELT2` (with optional `CROTA2`); a header with neither gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for visibility, not photometrically faithful.
 - Downsampling is a plain block average for display only; the binned array is what gets stretched, so fine detail in very large frames is averaged away in the thumbnail (the original file is untouched).
 - Upper bound of `--cols` is 10 and any number greater than 10 doesn't generate sheets. 

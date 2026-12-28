@@ -1,6 +1,7 @@
 """Tests for fitspeek, using small synthetic FITS files."""
 
 import csv
+import math
 import sys
 import tempfile
 import unittest
@@ -147,8 +148,40 @@ class TestFitsPeek(unittest.TestCase):
         # CD here is axis-aligned: north is +y on the image, east is -x.
         self.assertAlmostEqual(north[1], 1.0, places=5)
         self.assertAlmostEqual(east[0], -1.0, places=5)
-        # A header with no CD/PC matrix gets no compass.
+        # A header with no WCS keywords gets no compass.
         self.assertIsNone(compass_vectors(fits.Header(), self.field.shape))
+
+    def test_compass_vectors_from_cdelt_crota(self):
+        import astropy.units as u
+        from astropy.wcs import WCS
+
+        for crota in (0.0, 30.0, -45.0):
+            hdr = fits.Header()
+            hdr["CTYPE1"] = "RA---TAN"
+            hdr["CTYPE2"] = "DEC--TAN"
+            hdr["CRPIX1"] = 25.0
+            hdr["CRPIX2"] = 20.0
+            hdr["CRVAL1"] = 83.822
+            hdr["CRVAL2"] = -5.391
+            hdr["CDELT1"] = -0.00028
+            hdr["CDELT2"] = 0.00028
+            if crota:
+                hdr["CROTA2"] = crota
+            vectors = compass_vectors(hdr, self.field.shape)
+            self.assertIsNotNone(vectors)
+            north, east = vectors
+            # Expectation built directly from Astropy WCS, not fitspeek.
+            wcs = WCS(hdr)
+            ny, nx = self.field.shape
+            cx, cy = (nx - 1) / 2.0, (ny - 1) / 2.0
+            centre = wcs.pixel_to_world(cx, cy)
+            for vec, pa in ((north, 0), (east, 90)):
+                sky = centre.directional_offset_by(pa * u.deg, 1 * u.arcmin)
+                px, py = wcs.world_to_pixel(sky)
+                exp = [float(px) - cx, float(py) - cy]
+                norm = (exp[0] ** 2 + exp[1] ** 2) ** 0.5
+                self.assertAlmostEqual(vec[0], exp[0] / norm, places=5)
+                self.assertAlmostEqual(vec[1], exp[1] / norm, places=5)
 
     def test_corrupt_file_skipped_no_crash(self):
         write_image(self.indir / "good.fits", self.field, OBJECT="OK")
@@ -330,6 +363,7 @@ class TestFitsPeek(unittest.TestCase):
         self.assertEqual(data.shape, (600, 600))
         self.assertTrue(np.all(data == 20.0))  # median plane, then binned
 
+
     def _write_tree(self):
         """A night folder: top-level frame plus per-target subfolders.
 
@@ -405,6 +439,48 @@ class TestFitsPeek(unittest.TestCase):
             mock_make.assert_called_once_with(
                 [str(self.indir)], "sheets", 3, recursive=True
             )
+
+            
+            
+class TestLargeFrameExample(unittest.TestCase):
+    SAMPLE_DIR = Path(__file__).resolve().parent.parent / "examples" / "sample"
+
+    def test_sample_folder_renders_large_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch("fitspeek.core.stretch", wraps=stretch) as spy:
+                summary = make([str(self.SAMPLE_DIR)], tmp, cols=2)
+            self.assertEqual(summary["rendered"], 4)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertEqual(summary["sheets"], 1)
+            self.assertTrue((Path(tmp) / "sheet_001.png").exists())
+            rows = {Path(r["source_file"]).name: r for r in read_index(tmp)}
+            self.assertEqual(rows["large_frame.fits"]["status"], "rendered")
+            self.assertEqual(rows["large_frame.fits"]["sheet"], "sheet_001.png")
+            self.assertEqual(rows["large_frame.fits"]["tile"], "2")
+            self.assertEqual(rows["table_only.fits"]["status"], "skipped")
+            # The thumbnail is stretched from the binned array, not the raw one.
+            stretched_shapes = [call.args[0].shape for call in spy.call_args_list]
+            self.assertIn((367, 700), stretched_shapes)
+            self.assertNotIn((1100, 2100), stretched_shapes)
+
+    def test_large_frame_downsampled_by_documented_factor(self):
+        path = self.SAMPLE_DIR / "large_frame.fits"
+        raw = fits.getdata(path)
+        self.assertEqual(raw.shape, (1100, 2100))
+        self.assertGreater(max(raw.shape), 1024)
+        factor = math.ceil(max(raw.shape) / 1024)
+        self.assertEqual(factor, 3)
+        expected_shape = (
+            math.ceil(raw.shape[0] / factor),
+            math.ceil(raw.shape[1] / factor),
+        )
+        self.assertEqual(expected_shape, (367, 700))
+        data, _header = load_image(path)
+        self.assertEqual(data.shape, (367, 700))
+        self.assertLessEqual(max(data.shape), 1024)
+        np.testing.assert_allclose(data, downsample_large(np.asarray(raw, dtype=float)))
+
+        
 
 
 if __name__ == "__main__":
