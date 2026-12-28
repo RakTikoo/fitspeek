@@ -176,12 +176,12 @@ def _stamp_filter(header) -> str | None:
     is present, both wheels are shown joined with '+'.
     """
     filt = header.get("FILTER")
-    if filt:
+    if filt is not None and str(filt).strip():
         return f"filter {str(filt).strip()}"
     wheels = [
         str(header[key]).strip()
         for key in FILTER_KEYS[1:]
-        if header.get(key)
+        if header.get(key) is not None and str(header[key]).strip()
     ]
     if wheels:
         return "filter " + "+".join(wheels)
@@ -192,12 +192,12 @@ def _stamp_exposure(header) -> str | None:
     """Exposure text from EXPTIME, falling back to EXPOSURE."""
     for key in EXPOSURE_KEYS:
         exptime = header.get(key)
-        if exptime is None:
+        if exptime is None or (isinstance(exptime, str) and not exptime.strip()):
             continue
         try:
             return f"{float(exptime):g}s"
         except (TypeError, ValueError):
-            return f"{exptime}s"
+            return f"{str(exptime).strip()}s"
     return None
 
 
@@ -205,10 +205,10 @@ def stamp_line(header) -> str:
     """One-line stamp from OBJECT / DATE-OBS / filter / exposure, when present."""
     parts = []
     obj = header.get("OBJECT")
-    if obj:
+    if obj is not None and str(obj).strip():
         parts.append(str(obj).strip())
     dateobs = header.get("DATE-OBS")
-    if dateobs:
+    if dateobs is not None and str(dateobs).strip():
         parts.append(str(dateobs).strip())
     filt = _stamp_filter(header)
     if filt:
@@ -324,8 +324,8 @@ def render_sheets(items, out_dir: Path, cols: int) -> list[tuple[str, int]]:
 
 def make(inputs, out_dir, cols: int) -> dict:
     """Run the whole job. Returns a summary dict; also prints the summary."""
-    if not isinstance(cols, int) or isinstance(cols, bool) or cols < 1:
-        raise ValueError("cols must be a positive integer")
+    if not isinstance(cols, int) or isinstance(cols, bool) or not 1 <= cols <= 10:
+        raise ValueError("cols must be an integer in the range 1 to 10")
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     paths = collect_inputs(inputs)

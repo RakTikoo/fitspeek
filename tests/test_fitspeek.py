@@ -256,6 +256,8 @@ class TestFitsPeek(unittest.TestCase):
         write_image(self.indir / "a.fits", self.field)
         with self.assertRaises(ValueError):
             make([str(self.indir)], str(self.outdir), cols=0)
+        with self.assertRaises(ValueError):
+            make([str(self.indir)], str(self.outdir), cols=11)
 
     def test_cli_rejects_cols_outside_range(self):
         for cols in [0, -1, 11, 100]:
@@ -282,6 +284,12 @@ class TestFitsPeek(unittest.TestCase):
         self.assertEqual(summary["skipped"], 0)
         self.assertEqual(summary["sheets"], 0)
         self.assertEqual(read_index(self.outdir), [])
+
+    def test_stamp_line_skips_blank_values(self):
+        header = fits.Header({"OBJECT": "  ", "DATE-OBS": " ", "FILTER": " ", "FILTER1": "R", "FILTER2": " ", "EXPTIME": " ", "EXPOSURE": 30})
+        self.assertEqual(stamp_line(header), "filter R · 30s")
+        header = fits.Header({"DATE-OBS": " ", "FILTER": " "})
+        self.assertEqual(stamp_line(header), "")
 
     def test_stamp_filter_falls_back_to_filter1(self):
         hdr = fits.Header()
