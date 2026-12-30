@@ -87,7 +87,7 @@ $ fitspeek make /data/night1 --recursive --out sheets/ --cols 3
 - Each sheet holds `--cols` × `--cols` thumbnails (`sheet_001.png`, `sheet_002.png`, …).
 - `--cols` ranges from 1 to 10.
 - Every thumbnail uses a ZScale stretch (with a percentile fallback), and gets a north/east compass when the header carries a CD/PC matrix or CDELT/CROTA.
-- The stamp shows `OBJECT`, `DATE-OBS`, the filter and the exposure when the header has them. The filter is read from `FILTER`, falling back to `FILTER1`/`FILTER2` (both wheels joined with `+` when only that pair is present); the exposure from `EXPTIME`, falling back to `EXPOSURE`.
+- The stamp shows the object name (`OBJECT`, then `TARGET`, then `OBJNAME`), `DATE-OBS`, the filter and the exposure when the header has them. The filter is read from `FILTER`, falling back to `FILTER1`/`FILTER2` (both wheels joined with `+` when only that pair is present); the exposure from `EXPTIME`, falling back to `EXPOSURE`.
 - `index.csv` lists every FITS file collected from the inputs: which sheet and tile it landed on, or that it was skipped and why. (Non-FITS files inside a folder argument are not collected and do not appear.)
 
 ## How it treats your data
@@ -100,7 +100,7 @@ $ fitspeek make /data/night1 --recursive --out sheets/ --cols 3
 ## Honest limits
 
 - Folder inputs are scanned one level deep by default; pass `--recursive` to include subfolders.
-- The stamp reads `OBJECT`, `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
+- The stamp reads the object name (`OBJECT`, then `TARGET`, then `OBJNAME`), `DATE-OBS`, the filter and the exposure. For the filter it takes `FILTER`, then `FILTER1`/`FILTER2` (both joined with `+`), and for the exposure `EXPTIME`, then `EXPOSURE`; other instrument variants are not normalised.
 - The compass needs a CD/PC matrix or `CDELT1`/`CDELT2` (with optional `CROTA2`); a header with neither gets no compass.
 - Sheets are for triage, not measurement: thumbnails are stretched for visibility, not photometrically faithful.
 - Downsampling is a plain block average for display only; the binned array is what gets stretched, so fine detail in very large frames is averaged away in the thumbnail (the original file is untouched).
