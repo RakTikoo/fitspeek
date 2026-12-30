@@ -286,6 +286,17 @@ class TestFitsPeek(unittest.TestCase):
         self.assertEqual(summary["sheets"], 0)
         self.assertEqual(read_index(self.outdir), [])
 
+    def test_stamp_object_aliases(self):
+        for key in ("TARGET", "OBJNAME"):
+            with self.subTest(key=key):
+                self.assertEqual(stamp_line(fits.Header({key: "M42"})), "M42")
+
+    def test_stamp_object_precedence(self):
+        hdr = fits.Header({"OBJECT": "M31", "TARGET": "M42", "OBJNAME": "M51"})
+        self.assertEqual(stamp_line(hdr), "M31")
+        del hdr["OBJECT"]
+        self.assertEqual(stamp_line(hdr), "M42")
+
     def test_stamp_filter_falls_back_to_filter1(self):
         hdr = fits.Header()
         hdr["FILTER1"] = "R"
