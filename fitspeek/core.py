@@ -193,6 +193,7 @@ def stretch(data: np.ndarray) -> np.ndarray:
     return np.clip(np.nan_to_num(scaled, nan=0.0), 0.0, 1.0)
 
 
+OBJECT_KEYS = ("OBJECT", "TARGET", "OBJNAME")
 FILTER_KEYS = ("FILTER", "FILTER1", "FILTER2")
 EXPOSURE_KEYS = ("EXPTIME", "EXPOSURE")
 
@@ -232,9 +233,11 @@ def _stamp_exposure(header) -> str | None:
 def stamp_line(header) -> str:
     """One-line stamp from OBJECT / DATE-OBS / filter / exposure, when present."""
     parts = []
-    obj = header.get("OBJECT")
-    if obj:
-        parts.append(str(obj).strip())
+    for key in OBJECT_KEYS:
+        obj = header.get(key)
+        if obj and str(obj).strip():
+            parts.append(str(obj).strip())
+            break
     dateobs = header.get("DATE-OBS")
     if dateobs:
         parts.append(str(dateobs).strip())
