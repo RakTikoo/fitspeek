@@ -36,6 +36,17 @@ examples/sample/table_only.fits,,,skipped,no image HDU with data
 
 Some instruments write the object name in `TARGET`. Run `fitspeek make examples/target_only --out target_sheets` to see a frame without `OBJECT`. The first tile shows `M31` below `target.fits`, and `target_sheets/index.csv` points to that tile.
 
+Two subfolders in `examples/nested` each contain a frame named `raw.fits`.
+With `--recursive`, the index lists them as `m31/raw.fits` and `m42/raw.fits`.
+Leave off the flag to render only the top-level `field.fits`.
+
+```console
+$ fitspeek make examples/nested --out nested_sheets --recursive
+Rendered: 3 images
+Skipped: 0
+Sheets: 1 written to nested_sheets/ (plus index.csv)
+```
+
 ## Install
 
 ```console

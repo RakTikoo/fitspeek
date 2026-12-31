@@ -284,6 +284,23 @@ class TestFitsPeek(unittest.TestCase):
         self.assertEqual(summary["sheets"], 0)
         self.assertEqual(read_index(self.outdir), [])
 
+    def test_nested_example(self):
+        folder = Path(__file__).resolve().parent.parent / "examples" / "nested"
+        recursive = self.outdir / "recursive"
+        self.assertEqual(main(["make", str(folder), "--out", str(recursive), "--recursive"]), 0)
+        rows = read_index(recursive)
+        self.assertEqual(
+            sorted(row["source_file"] for row in rows),
+            ["field.fits", "m31/raw.fits", "m42/raw.fits"],
+        )
+        self.assertTrue(all(row["status"] == "rendered" for row in rows))
+
+        flat = self.outdir / "flat"
+        self.assertEqual(main(["make", str(folder), "--out", str(flat)]), 0)
+        (row,) = read_index(flat)
+        self.assertEqual(Path(row["source_file"]), folder / "field.fits")
+        self.assertEqual(row["status"], "rendered")
+
     def test_target_only_example(self):
         folder = Path(__file__).resolve().parent.parent / "examples" / "target_only"
         frame = folder / "target.fits"
