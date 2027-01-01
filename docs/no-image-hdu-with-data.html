@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>skipped: no image HDU with data — fitspeek by RakTikoo</title>
+<meta name="description" content="A FITS file missing from the contact sheet was skipped with the reason 'no image HDU with data': the file is a table, not an image. Why it happens, where the reason is recorded, and the run output that shows it.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>skipped: no image HDU with data</h1>
+
+<p>A file is missing from the contact sheet, and the run prints
+<code>skipped: table_only.fits — no image HDU with data</code>.
+Nothing is broken: the file is a valid FITS file, but nothing in
+it is an image. <a href="https://github.com/RakTikoo/fitspeek">fitspeek
+by RakTikoo</a> renders images, and a table is not one — so the
+file is skipped, with the reason printed during the run and
+recorded in <code>index.csv</code>, instead of failing the batch
+or vanishing silently.</p>
+
+<h2>Why it happens</h2>
+
+<p>fitspeek looks through a file's extensions (HDUs) for the
+first one holding image data. The shipped example
+<code>table_only.fits</code> has an empty primary header and one
+binary table — two columns, <code>SOURCE</code> and
+<code>FLUX</code>. Catalogues, photometry results and other
+table products are FITS files in exactly this shape. There is no
+picture to thumbnail, however complete the header is: the skip
+decision is about data, not header cards.</p>
+
+<p>The same family covers the other files that cannot be
+rendered, each with its own reason: a zero-size image, an
+all-NaN image, and an unreadable file (corrupt, or not FITS at
+all). One bad file never stops the batch. And the search is not
+limited to the first extension: an image in any later HDU is
+used, even when an earlier plane is zero-size or all-NaN.</p>
+
+<h2>How to spot it</h2>
+
+<p>The <code>skipped:</code> line during the run, the count in
+the summary, and the file's row in <code>index.csv</code> —
+<code>status</code> <code>skipped</code>, with the reason in the
+last column. If a file is not in the sheet and not in
+<code>index.csv</code> either, it was never collected: non-FITS
+files inside a folder argument are not picked up at all.</p>
+
+<h2>The check</h2>
+
+<p>On the shipped sample folder — four image files and the
+table — a real run prints:</p>
+
+<pre><code>$ fitspeek make examples/sample --out sheets
+skipped: table_only.fits — no image HDU with data
+Rendered: 4 images
+Skipped: 1 (1 no image HDU with data)
+Sheets: 1 written to sheets/ (plus index.csv)</code></pre>
+
+<p>and the file's row in <code>index.csv</code> reads:</p>
+
+<pre><code>examples/sample/table_only.fits,,,skipped,no image HDU with data</code></pre>
+
+<p>What to do depends on what you expected. If the file is a
+table, this is the correct outcome — preview it with a table
+tool. If you expected an image, you are most likely pointing at
+the wrong file: the image was never in this one. The general
+procedure is on the
+<a href="turn-a-folder-of-fits-images-into-contact-sheets.html">how
+to turn a folder of FITS images into contact sheets</a> page.
+Install it with:</p>
+
+<pre><code>pip install fitspeek</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>fitspeek cannot preview tables — that is the point of the
+skip, not a gap it works around. It renders one thumbnail per
+file from the first usable image HDU; cubes are median-combined
+to a single plane rather than shown slice by slice. Header
+stamps are read from the header of the HDU that supplied the
+image, so a file whose image lives in an extension is stamped
+from that extension's header. The full limits list is on the
+<a href="index.html">index page</a>; the test numbers are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/fitspeek">fitspeek by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
