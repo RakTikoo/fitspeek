@@ -73,14 +73,14 @@ def main(argv=None) -> int:
             page = build_html_report(
                 tool="fitspeek", version=__version__,
                 repo_url="https://github.com/RakTikoo/fitspeek",
-                verdict_label="DONE" if summary["rendered"] else "NOTHING RENDERED",
+                verdict_label="sheets built" if summary["rendered"] else "nothing rendered",
                 verdict_class="valid" if summary["rendered"] else "cant_check",
                 summary=(f"Rendered {summary['rendered']} image(s) into "
                          f"{summary['sheets']} contact sheet(s) in "
                          f"{summary['out_dir']}; skipped "
                          f"{summary['skipped']} file(s)."),
                 findings=findings,
-                artefact_label="Files checked",
+                artefact_label="Files rendered and skipped",
                 artefact_text="\n".join(artefact_lines) or "(no files)")
             try:
                 with open(args.report_html, "w", encoding="utf-8") as fh:

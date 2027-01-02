@@ -524,7 +524,7 @@ class TestHtmlReport(unittest.TestCase):
             page = out.read_text(encoding="utf-8")
         self.assertTrue(page.startswith("<!DOCTYPE html>"))
         self.assertIn("fitspeek report", page)
-        self.assertIn("DONE", page)
+        self.assertIn("Result: sheets built", page)
         self.assertIn("table_only.fits", page)
         self.assertIn("no image HDU with data", page)
         self.assertNotIn("<script", page)
