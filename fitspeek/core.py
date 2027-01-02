@@ -414,6 +414,7 @@ def make(inputs, out_dir, cols: int, recursive: bool = False) -> dict:
 
     n_sheets = len({s for s, _ in placements})
     summary = {
+        "rows": rows,
         "rendered": len(items),
         "skipped": sum(skipped_reasons.values()),
         "skipped_reasons": dict(skipped_reasons),

@@ -135,3 +135,7 @@ real name (`fitspeek`) — the standard matches a skill to its folder name.
 ## License
 
 MIT
+
+## Shareable HTML report
+
+`fitspeek make ... --report-html report.html` also writes one self-contained HTML report page — what was rendered, what was skipped and why, and the files that were checked, with the date and tool version. It has no scripts and no external resources, so it can be saved or shared as-is.

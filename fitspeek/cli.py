@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import sys
 
+from . import __version__
 from .core import make
+from .report import build_html_report
 
 
 def main(argv=None) -> int:
@@ -40,15 +42,54 @@ def main(argv=None) -> int:
         action="store_true",
         help="scan folder inputs including all subfolders",
     )
+    make_parser.add_argument(
+        "--report-html",
+        default=None,
+        metavar="PATH",
+        help="also write one self-contained shareable HTML report page "
+             "(what was rendered, what was skipped and why) to PATH",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "make":
         if args.cols < 1 or args.cols > 10:
             parser.error("--cols must be in the range 1 to 10")
         if args.recursive:
-            make(args.inputs, args.out, args.cols, recursive=True)
+            summary = make(args.inputs, args.out, args.cols, recursive=True)
         else:
-            make(args.inputs, args.out, args.cols)
+            summary = make(args.inputs, args.out, args.cols)
+        if args.report_html:
+            findings = []
+            artefact_lines = []
+            for row in summary["rows"]:
+                artefact_lines.append(
+                    f"{row['source_file']}: {row['status']}"
+                    + (f" — {row['reason']}" if row["reason"] else "")
+                    + (f" (sheet {row['sheet']}, tile {row['tile']})"
+                       if row["sheet"] else ""))
+                if row["status"] == "skipped":
+                    findings.append(("warning", "skipped",
+                                     f"{row['source_file']} — {row['reason']}"))
+            page = build_html_report(
+                tool="fitspeek", version=__version__,
+                repo_url="https://github.com/RakTikoo/fitspeek",
+                verdict_label="DONE" if summary["rendered"] else "NOTHING RENDERED",
+                verdict_class="valid" if summary["rendered"] else "cant_check",
+                summary=(f"Rendered {summary['rendered']} image(s) into "
+                         f"{summary['sheets']} contact sheet(s) in "
+                         f"{summary['out_dir']}; skipped "
+                         f"{summary['skipped']} file(s)."),
+                findings=findings,
+                artefact_label="Files checked",
+                artefact_text="\n".join(artefact_lines) or "(no files)")
+            try:
+                with open(args.report_html, "w", encoding="utf-8") as fh:
+                    fh.write(page)
+            except OSError as exc:
+                print(f"fitspeek: cannot write HTML report: {exc}",
+                      file=sys.stderr)
+                return 2
+            print(f"HTML report: {args.report_html}")
         return 0
     return 2
 

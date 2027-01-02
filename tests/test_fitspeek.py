@@ -507,3 +507,24 @@ class TestLargeFrameExample(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestHtmlReport(unittest.TestCase):
+    def test_make_report_html(self):
+        import tempfile
+        from pathlib import Path as _P
+        from fitspeek.cli import main as cli_main
+        sample = _P(__file__).resolve().parent.parent / "examples" / "sample"
+        with tempfile.TemporaryDirectory() as td:
+            out = _P(td) / "report.html"
+            code = cli_main(["make", str(sample), "--out",
+                             str(_P(td) / "sheets"),
+                             "--report-html", str(out)])
+            self.assertEqual(code, 0)
+            page = out.read_text(encoding="utf-8")
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        self.assertIn("fitspeek report", page)
+        self.assertIn("DONE", page)
+        self.assertIn("table_only.fits", page)
+        self.assertIn("no image HDU with data", page)
+        self.assertNotIn("<script", page)
