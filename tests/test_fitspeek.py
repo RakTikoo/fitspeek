@@ -528,3 +528,70 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn("table_only.fits", page)
         self.assertIn("no image HDU with data", page)
         self.assertNotIn("<script", page)
+
+
+class TestHeaderCheck(unittest.TestCase):
+    """The header-only check behind the web checker: headers are all it
+    may read, and its verdicts must agree with the full tool wherever
+    the full tool's reason is itself a header fact."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.indir = Path(self._tmp.name)
+        rng = np.random.default_rng(7)
+        self.field = rng.normal(100, 5, (10, 12))
+
+    def check(self, path):
+        from fitspeek.headercheck import check_header_file
+
+        return check_header_file(path)
+
+    def test_plain_image_ok_with_stamp(self):
+        path = self.indir / "plain.fits"
+        write_image(path, self.field, OBJECT="M42",
+                    DATE_OBS="2026-01-01T22:00:00", EXPTIME=30.0)
+        result = self.check(path)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["findings"], [])
+        self.assertEqual(result["image_hdu"], 0)
+        self.assertEqual(result["stamp"]["object"], "M42")
+        self.assertEqual(result["stamp"]["exposure"], "30s")
+
+    def test_table_only_is_no_image_error(self):
+        path = self.indir / "table.fits"
+        table = fits.BinTableHDU.from_columns(
+            [fits.Column(name="x", format="J", array=[1, 2])])
+        fits.HDUList([fits.PrimaryHDU(), table]).writeto(path)
+        result = self.check(path)
+        self.assertFalse(result["ok"])
+        self.assertEqual([f["rule"] for f in result["findings"]],
+                         ["no_image_hdu_with_data"])
+
+    def test_corrupt_file_is_unreadable(self):
+        path = self.indir / "bad.fits"
+        path.write_bytes(b"this is not a FITS file at all\n" * 40)
+        result = self.check(path)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["findings"][0]["rule"], "unreadable")
+
+    def test_truncated_file_is_flagged_from_headers(self):
+        path = self.indir / "full.fits"
+        write_image(path, self.field)
+        data = path.read_bytes()
+        cut = self.indir / "cut.fits"
+        cut.write_bytes(data[: len(data) // 2])
+        result = self.check(cut)
+        self.assertFalse(result["ok"])
+        self.assertIn("truncated", [f["rule"] for f in result["findings"]])
+
+    def test_zero_size_primary_warns_but_extension_image_ok(self):
+        path = self.indir / "ext.fits"
+        primary = fits.PrimaryHDU(data=np.empty((0, 0)))
+        image = fits.ImageHDU(data=self.field)
+        fits.HDUList([primary, image]).writeto(path)
+        result = self.check(path)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["image_hdu"], 1)
+        self.assertIn("zero_size_image",
+                      [f["rule"] for f in result["findings"]])

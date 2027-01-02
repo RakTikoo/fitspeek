@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Check a FITS file's headers — does it hold an image? — fitspeek web checker</title>
+<meta name="description" content="A header-only check of one FITS file: does it open, does an image HDU hold data, is the file shorter than its headers promise? Free, no install, nothing is uploaded. The image data itself is not checked in the browser — the installable fitspeek checks more.">
+<style>
+  :root{--ink:#1c2733;--muted:#5a6a78;--line:#d4dde4;--bg:#f6f8fa;--panel:#fff;--accent:#1f4e79;--ok:#1d7a3a;--bad:#b3261e;--warn:#9a6a00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  main{max-width:880px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:28px;margin:0 0 4px} h1 .name{color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 18px}
+  label{font-weight:600;display:block;margin-bottom:6px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  button{font:inherit;font-weight:600;cursor:pointer;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff;padding:9px 18px}
+  button.secondary{background:#fff;color:var(--accent)} button:disabled{opacity:.55;cursor:wait}
+  .status{color:var(--muted)} .verdict{font-size:20px;font-weight:700;margin:0 0 6px}
+  .verdict.valid{color:var(--ok)} .verdict.invalid{color:var(--bad)}
+  ul.findings{margin:8px 0 0;padding-left:20px} ul.findings li{margin:5px 0}
+  .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;color:#fff}
+  .tag.error{background:var(--bad)} .tag.warning{background:var(--warn)}
+  .rule{color:var(--muted);font-size:13px} .hidden{display:none}
+  .fineprint{color:var(--muted);font-size:14px} a{color:var(--accent)}
+  code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  table.rowtab{border-collapse:collapse;width:100%;margin-top:10px}
+  table.rowtab td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top;font-size:14px}
+  table.rowtab td.k{font-weight:600;white-space:nowrap;background:#fbfcfd}
+  .panel.dragging{outline:2px dashed var(--accent);outline-offset:-6px}
+  footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #ddd;font-size:.9rem;color:#555}
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="name">fitspeek</span> — check a FITS file's headers</h1>
+  <p class="sub">
+    Wondering whether a FITS file actually holds an image — or whether it is
+    a table, an empty shell, or damaged? This page reads the file's
+    <strong>headers only</strong> and answers that. It runs the real fitspeek
+    header check in your browser. <strong>Nothing is uploaded</strong> — the
+    file never leaves this page, and nothing is stored.
+  </p>
+  <p class="sub">
+    <strong>What this page does not do:</strong> it does not read the image
+    data, so it cannot see problems that live in the pixels — an image that
+    is all blank (all-NaN) passes this check. The installable fitspeek reads
+    the data itself, renders contact sheets, and catches those. A pass here
+    means “the headers describe an image”, not “the image is good”.
+  </p>
+
+  <div class="panel" id="dropPanel">
+    <label>One FITS file</label>
+    <p class="fineprint" style="margin:0">Drag the file onto this panel and drop it — it is checked as soon as it loads.</p>
+    <div class="row">
+      <button id="run" disabled>Loading the checker…</button>
+      <button id="sample" class="secondary" type="button">Try a sample file with a known problem</button>
+      <span>
+        <label for="file" style="display:inline;font-weight:400;">or choose the file:</label>
+        <input id="file" type="file" accept=".fits,.fit,.fts,.gz">
+      </span>
+    </div>
+    <p class="fineprint" style="margin:8px 0 0">Choosing a file, dropping one, or trying the sample runs the check straight away. There is nothing to paste — a FITS file is not text.</p>
+    <p class="status" id="status">Loading the checker (a few seconds, first visit only — it includes the Astropy library)…</p>
+    <p class="fineprint">One file at a time, headers only. The installable fitspeek
+    works on whole folders, reads the image data, and builds contact sheets with
+    an index — this page is the quick header question from that tool, not the
+    whole tool.</p>
+  </div>
+
+  <div class="panel hidden" id="resultPanel">
+    <p class="verdict" id="verdict"></p>
+    <p id="summary" class="fineprint"></p>
+    <ul class="findings" id="findings"></ul>
+    <div id="hduBox"></div>
+    <div class="row">
+      <button id="report" class="secondary" type="button">Download the report (HTML)</button>
+    </div>
+    <p class="fineprint">
+      The report is one file you can save or send. It shows the header-check
+      result, every problem found, and the header facts it was based on — and
+      it says on its face that only the headers were checked.
+    </p>
+  </div>
+
+  <p class="fineprint">
+    The browser checker runs the same fitspeek header-check code as the
+    installable tool. Its bundled Astropy library is version 7.0.0, older
+    than the desktop tool's current 8.x; the two are verified to give
+    identical header-check results on fitspeek's example files and
+    generated problem files, and that check runs again on every change.
+    Free and open source (MIT) —
+    <a href="https://github.com/RakTikoo/fitspeek">the fitspeek repository</a>
+    has the full details and the installable version.
+  </p>
+
+  <footer>
+    <p><a href="index.html">fitspeek</a> · <a href="no-image-hdu-with-data.html">“No image HDU with data” — what it means</a> · <a href="turn-a-folder-of-fits-images-into-contact-sheets.html">Turn a folder of FITS images into contact sheets</a></p>
+    <p><a href="https://github.com/RakTikoo/fitspeek">fitspeek by RakTikoo</a> — free and open source (MIT)</p>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+<script>
+"use strict";
+let pyodide=null, lastResult=null, lastBytes=null, lastName="file.fits", sourceDesc="file";
+const $=(id)=>document.getElementById(id);
+async function init(){
+  pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
+  await pyodide.loadPackage("astropy");
+  pyodide.FS.mkdir("/pkg"); pyodide.FS.mkdir("/pkg/fitspeek");
+  for(const f of ["__init__.py","headercheck.py","report.py"]){
+    const r=await fetch("py/fitspeek/"+f); if(!r.ok) throw new Error("could not load "+f);
+    pyodide.FS.writeFile("/pkg/fitspeek/"+f, await r.text());
+  }
+  pyodide.runPython("import sys; sys.path.insert(0,'/pkg')");
+  $("status").textContent="Checker ready. It runs the same header-check code as the fitspeek tool you can install, here in your browser.";
+  const b=$("run"); b.disabled=false; b.textContent="Check the file again";
+}
+function esc(s){return String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function safeName(n){ return (n||"file.fits").split(/[\\/]/).pop().replace(/[^\w.\- ]/g,"_") || "file.fits"; }
+async function runCheck(){
+  if(!lastBytes){ $("status").textContent="Choose a file, drop one, or use the sample first."; return; }
+  pyodide.globals.set("inp", lastBytes); pyodide.globals.set("fname", safeName(lastName));
+  lastResult=JSON.parse(pyodide.runPython([
+    "import json",
+    "from fitspeek.headercheck import check_header_bytes",
+    "json.dumps(check_header_bytes(bytes(inp.to_py()), fname))"
+  ].join("\n")));
+  showResult();
+}
+const PLAIN={
+  "no_image_hdu_with_data":{headline:"This file holds no image.", fix:"Every part (HDU) of the file was read from its header, and none of them declares image data — the file may hold only a table, or its images may be empty. fitspeek would skip this file. To fix it: re-export the image from the program that made the file, making sure the image itself is included."},
+  "unreadable":{headline:"This file cannot be opened as a FITS file.", fix:"Its beginning does not parse as FITS headers. It may be corrupt, cut short, or not a FITS file at all despite the name. To fix it: re-copy or re-export the file and check the copy's size against the original."},
+  "truncated":{headline:"The file is shorter than its headers promise.", fix:"The headers declare more image data than the file holds, so the end of the file is missing — a copy or download was cut short. To fix it: copy or download the file again and compare its size with the source."}
+};
+function renderFindings(r){
+  const ul=$("findings"); ul.innerHTML="";
+  if(!r.findings.length){const li=document.createElement("li"); li.textContent="No findings. The headers describe an image, and the file is as long as its headers promise."; ul.appendChild(li); return;}
+  const groups=new Map();
+  for(const f of r.findings){ const k=f.level+"|"+f.rule; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(f); }
+  for(const g of groups.values()){
+    const f0=g[0], li=document.createElement("li");
+    const tag='<span class="tag '+(f0.level==="error"?"error":"warning")+'">'+f0.level+'</span>';
+    const plain=PLAIN[f0.rule];
+    const msgs=[...new Set(g.map(f=>f.message))];
+    if(plain){
+      li.innerHTML=tag+"<strong>"+esc(plain.headline)+"</strong> "+esc(plain.fix)+' <span class="rule">('+esc(msgs.join("; "))+" — rule "+esc(f0.rule)+")</span>";
+    } else {
+      li.innerHTML=tag+esc(msgs.join("; "))+' <span class="rule">(rule '+esc(f0.rule)+")</span>";
+    }
+    ul.appendChild(li);
+  }
+}
+function showResult(){
+  const r=lastResult, panel=$("resultPanel"); panel.classList.remove("hidden");
+  const v=$("verdict");
+  const shown=sourceDesc==="sample"?"the sample file":lastName;
+  const errs=r.findings.filter(f=>f.level==="error").length, warns=r.findings.length-errs;
+  if(r.ok){
+    v.textContent="HEADERS OK — an image HDU with data is described"+(warns?(", "+warns+" warning"+(warns===1?"":"s")):"");
+    v.className="verdict valid";
+  } else {
+    v.textContent="PROBLEM FOUND — "+errs+" error"+(errs===1?"":"s");
+    v.className="verdict invalid";
+  }
+  let s="Checked the headers of "+shown+" only — the image data was not read. ";
+  if(r.image_hdu!==null && r.image_hdu!==undefined){
+    const st=r.stamp||{};
+    const bits=[st.object,st.date_obs,st.filter,st.exposure].filter(Boolean);
+    s+="The first image is in HDU "+r.image_hdu+(bits.length?(", stamped: "+bits.join(" · ")):"")+".";
+  } else {
+    s+="No HDU in this file declares image data.";
+  }
+  $("summary").textContent=s;
+  renderFindings(r);
+  let html='<table class="rowtab"><tr><td class="k">HDU</td><td class="k">Type</td><td class="k">Dimensions (from header)</td><td class="k">Data declared</td></tr>';
+  for(const h of r.hdus){ html+="<tr><td>"+h.index+"</td><td>"+esc(h.type)+"</td><td>"+(h.dimensions?esc(h.dimensions):"—")+"</td><td>"+(h.has_data?"yes":"no")+"</td></tr>"; }
+  html+="</table>";
+  $("hduBox").innerHTML=html;
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function buildReport(){
+  pyodide.globals.set("inp", lastBytes); pyodide.globals.set("fname", safeName(lastName));
+  pyodide.globals.set("when", new Date().toISOString().slice(0,16).replace("T"," ")+" UTC");
+  return pyodide.runPython([
+    "from fitspeek.headercheck import check_header_bytes",
+    "from fitspeek.report import build_html_report",
+    "from fitspeek import __version__",
+    "_r = check_header_bytes(bytes(inp.to_py()), fname)",
+    "_lines = [f'HDU {h[\"index\"]}: {h[\"type\"]}, dimensions {h[\"dimensions\"] or \"-\"}, data declared: {\"yes\" if h[\"has_data\"] else \"no\"}' for h in _r['hdus']]",
+    "_art = 'Header check only — the image data was not read.\\n\\n' + '\\n'.join(_lines)",
+    "build_html_report(tool='fitspeek', version=__version__, repo_url='https://github.com/RakTikoo/fitspeek', verdict_label='HEADERS OK' if _r['ok'] else 'PROBLEM FOUND', verdict_class='valid' if _r['ok'] else 'invalid', summary=f'Header check of {fname}: ' + ('an image HDU with data is described.' if _r['ok'] else 'no usable image is described.'), findings=[(f['level'], f['rule'], f['message']) for f in _r['findings']], artefact_label='Header facts for the checked file', artefact_text=_art, when=when)"
+  ].join("\n"));
+}
+function makeSample(){
+  return pyodide.runPython([
+    "import numpy as np",
+    "from astropy.io import fits",
+    "import io",
+    "_table = fits.BinTableHDU.from_columns([fits.Column(name='x', format='J', array=[1, 2])])",
+    "_buf = io.BytesIO()",
+    "fits.HDUList([fits.PrimaryHDU(), _table]).writeto(_buf)",
+    "_buf.getvalue()"
+  ].join("\n"));
+}
+$("run").addEventListener("click", ()=>{ runCheck(); });
+$("sample").addEventListener("click", ()=>{ if(!pyodide) return; const b=makeSample(); lastBytes=(b instanceof Uint8Array)?b:new Uint8Array(b.toJs()); if(b.destroy) b.destroy(); lastName="sample-table-only.fits"; sourceDesc="sample"; runCheck(); });
+async function loadFile(file){ if(!file) return; lastName=file.name; sourceDesc="file"; lastBytes=new Uint8Array(await file.arrayBuffer()); if(pyodide) runCheck(); }
+$("file").addEventListener("change", (ev)=>{ loadFile(ev.target.files[0]); });
+const dropPanel=$("dropPanel");
+["dragenter","dragover"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.add("dragging"); }));
+["dragleave","drop"].forEach(t=>dropPanel.addEventListener(t,(ev)=>{ ev.preventDefault(); dropPanel.classList.remove("dragging"); }));
+dropPanel.addEventListener("drop",(ev)=>{ const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0]; if(f) loadFile(f); });
+$("report").addEventListener("click", ()=>{ if(!lastResult) return; const blob=new Blob([buildReport()],{type:"text/html"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="fitspeek-header-report-"+lastName.replace(/\.(fits|fit|fts)(\.gz)?$/i,"")+".html"; a.click(); URL.revokeObjectURL(a.href); });
+init().catch((err)=>{ $("status").textContent="The checker could not be loaded ("+err.message+"). Check your connection and reload the page."; });
+</script>
+</body>
+</html>
