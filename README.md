@@ -47,6 +47,8 @@ Skipped: 0
 Sheets: 1 written to nested_sheets/ (plus index.csv)
 ```
 
+**Web page:** https://raktikoo.github.io/tools/fitspeek/
+
 ## Install
 
 ```console
